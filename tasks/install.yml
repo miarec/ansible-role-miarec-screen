@@ -29,6 +29,12 @@
         url: "{{ miarec_screen_download_base_url }}/{{ miarec_screen_tarball_file }}"
         dest: "{{ miarec_screen_download_dir }}/{{ miarec_screen_tarball_file }}"
         mode: '0644'
+        # get_url's default, 10 s, can be too short for a slow TLS handshake.
+        timeout: 30
+      register: _miarec_screen_download
+      until: _miarec_screen_download is succeeded
+      retries: 3
+      delay: 10
 
     # unarchive must change the permissions of the destination folder when mode parameter is supplied.
     # But it behaves differently with tar.gz and zip archives.
