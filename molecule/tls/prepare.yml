@@ -48,6 +48,21 @@
         state: present
       when: ansible_facts['os_family'] == "Debian"
 
+    # An earlier run of the role with miarec_screen_log_cleanup_enabled: true
+    # leaves this job. The scenario runs the role with the default, false, so
+    # the role must remove the job. The image may have no cron.
+    - name: Create the directory of the daily cron jobs
+      file:
+        path: /etc/cron.daily
+        state: directory
+        mode: "0755"
+
+    - name: Create the cleanup job of rotated log files of an earlier run of the role
+      copy:
+        content: "#!/bin/sh\n"
+        dest: /etc/cron.daily/miarec-screen-rotated-logs
+        mode: "0755"
+
     - name: Include PostgreSQL TLS setup tasks
       include_tasks: tasks/postgresql_tls.yml
 
