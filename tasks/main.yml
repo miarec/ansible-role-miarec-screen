@@ -98,3 +98,10 @@
   notify:
     - Restart miarec_screen
   become: true
+
+# --------------------------------------------------
+# Cleanup of rotated log files
+# --------------------------------------------------
+- name: Clean up rotated log files
+  import_tasks: log_cleanup.yml
+  become: true

@@ -1,2 +1,6 @@
 ---
 miarec_screen_tarball_file: "miarec_screen-{{ miarec_screen_version }}-ubuntu-{{ ansible_distribution_release }}.x86_64.tar.gz"
+
+# What the cleanup job of rotated log files needs, and the service that runs it
+miarec_screen_log_cleanup_packages: [cron, findutils, gzip]
+miarec_screen_log_cleanup_cron_service: cron

@@ -1,0 +1,63 @@
+---
+# --------------------------------------------------
+# Cleanup of rotated log files
+# The controller rotates its trace and errors logs itself, and never compresses
+# or deletes the rotated files. A daily cron job does that. logrotate isn't
+# used, because the controller can't reopen a log file that logrotate renamed
+# or truncated.
+# --------------------------------------------------
+
+# A value that isn't a number would become 0 in the job, which deletes every
+# rotated file that is older than a day.
+- name: Check the days to keep rotated log files
+  assert:
+    that:
+      - miarec_screen_log_cleanup_days | string is match('^[0-9]+$')
+    fail_msg: >-
+      miarec_screen_log_cleanup_days is '{{ miarec_screen_log_cleanup_days }}'. Set it to
+      a whole number of days, 0 or more.
+    quiet: true
+  when: miarec_screen_log_cleanup_enabled | bool
+
+# The job builds a find pattern from each file name, so a name with a
+# wildcard character could match more than the rotated files.
+- name: Check the log files of the cleanup job
+  assert:
+    that:
+      - item is string
+      - item | basename is match('^[A-Za-z0-9_][A-Za-z0-9_.-]*$')
+    fail_msg: >-
+      miarec_screen_log_cleanup_files has the entry '{{ item }}'. Each entry is the
+      path of a live log file, and the file name can contain only letters,
+      digits, '_', '-', and '.'.
+    quiet: true
+  loop: "{{ miarec_screen_log_cleanup_files }}"
+  when: miarec_screen_log_cleanup_enabled | bool
+
+- name: Install the packages for the cleanup job of rotated log files
+  package:
+    name: "{{ miarec_screen_log_cleanup_packages }}"
+    state: present
+  when: miarec_screen_log_cleanup_enabled | bool
+
+- name: Start and enable cron for the cleanup job of rotated log files
+  service:
+    name: "{{ miarec_screen_log_cleanup_cron_service }}"
+    state: started
+    enabled: true
+  when: miarec_screen_log_cleanup_enabled | bool
+
+- name: Install the cleanup job of rotated log files
+  template:
+    src: etc_cron.daily_miarec-screen-rotated-logs.j2
+    dest: /etc/cron.daily/miarec-screen-rotated-logs
+    owner: root
+    group: root
+    mode: '0755'
+  when: miarec_screen_log_cleanup_enabled | bool
+
+- name: Remove the cleanup job of rotated log files
+  file:
+    path: /etc/cron.daily/miarec-screen-rotated-logs
+    state: absent
+  when: not miarec_screen_log_cleanup_enabled | bool

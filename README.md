@@ -10,6 +10,7 @@ Role Variables
 - `miarec_screen_instance_name`: The instance name (default: Recorder). Multiple recorder instances could connect to the same database. Using the unique name for each instance allows to configure each instance individually.
 - `miarec_screen_install_dir`: The installation directory (default: /opt/miarec_screen)
 - `miarec_screen_log_dir`: The location of log files (default: /var/log/miarec_screen)
+- `miarec_screen_log_cleanup_enabled`: Install a daily job that compresses and deletes rotated log files (default: false). See [Cleanup of rotated log files](#cleanup-of-rotated-log-files).
 - `miarec_db_host`: The PostgreSQL host (default: 127.0.0.1)
 - `miarec_db_port`: The PostgreSQL port (default: 5432)
 - `miarec_db_name`: The PostgreSQL database name (default: miarecdb)
@@ -67,6 +68,30 @@ Set the certificate and the key together, or neither, or the role fails. A clien
 When `miarec_screen_tls_ca_file` is set, the controller requires a client certificate signed by one of the CA certificates in that file, and refuses a client without one. When it's empty, the controller doesn't ask for a client certificate. If a client certificate has an extended key usage extension, it must include `clientAuth`.
 
 The settings of the `[Network]` section that the MiaRec web portal stores in the database take precedence over `miarec_screen.ini`, which is the fallback. If the web portal sets any of these settings for a controller, the controller uses the value from the database, and the role's value has no effect.
+
+### Cleanup of rotated log files
+
+The controller rotates its trace log and its errors log itself, at the times that the `[Trace]` and `[ErrorsLog::File]` sections of `miarec_screen.ini` set. It renames the live file, for example `trace.log` to `trace.20261202_040000.log`, and opens a new one. It never compresses or deletes the rotated files, so they fill the disk with time.
+
+When `miarec_screen_log_cleanup_enabled` is `true`, the role installs a daily cron job, `/etc/cron.daily/miarec-screen-rotated-logs`, that compresses the rotated files and deletes the old ones. The role also installs cron, `find`, and `gzip` when they're missing, and starts cron. When the variable is `false`, the role removes the job.
+
+- `miarec_screen_log_cleanup_enabled`: Install the daily job (default: false). When it's false, the role removes the job.
+- `miarec_screen_log_cleanup_days`: Delete the rotated files, compressed or not, that are older than this number of days (default: 30). The age is in whole days, and counts from the rotation.
+- `miarec_screen_log_cleanup_compress`: Compress the rotated files with gzip (default: true). A file that was rotated less than 5 minutes ago waits for the next run.
+- `miarec_screen_log_cleanup_files`: The live log files whose rotated files the job cleans up (default: the errors log and the trace file). A relative path is relative to `miarec_screen_work_dir`, as in `miarec_screen.ini`.
+
+The cleanup is off by default, because the first run of the job on an existing installation deletes every rotated file that is older than `miarec_screen_log_cleanup_days`. Copy the files that you want to keep before you turn it on.
+
+By default, `miarec_screen_log_cleanup_files` has two files:
+
+- The errors log is `<miarec_screen_log_dir>/error/errors.log`, which the role writes to `miarec_screen.ini`.
+- The trace file is `/var/log/miarec_screen/trace.log`, the path in `miarec_screen.ini.sample`, which the role doesn't change. The trace is off in that file.
+
+Set `miarec_screen_log_cleanup_files` yourself when the files are somewhere else.
+
+In the directory of each live file, the job matches only the names that the controller gives to rotated files, `<name>.<yyyyMMdd_hhmmss>.<extension>`, and the same names with `.gz`. It never touches a live file, including `<name>.recover-locked.<time>_<n>.<extension>`, which the controller writes to when it can't open the usual file.
+
+logrotate isn't used to rotate these files, because the controller keeps the live file open and no signal makes it reopen the file. With `copytruncate`, the controller goes on writing at its old offset, so the log becomes a sparse file that grows with every rotation, and with `create`, it goes on writing to the renamed file.
 
 Example Playbook
 ----------------
