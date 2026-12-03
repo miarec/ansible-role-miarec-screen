@@ -126,6 +126,30 @@ miarec_screen_work_dir: /opt/miarec_screen/shared
 # because usually /opt and /var are located on different disk partitions.
 miarec_screen_log_dir: /var/log/miarec_screen
 
+# -----------------------------
+# Cleanup of rotated log files
+# The controller rotates its trace and errors logs itself: it renames the live
+# file to <name>.<yyyyMMdd_hhmmss>.<extension> and opens a new one. It never
+# compresses or deletes the rotated files, so they fill the disk with time.
+# When miarec_screen_log_cleanup_enabled is true, the role installs a daily
+# cron job that compresses the rotated files and deletes them after
+# miarec_screen_log_cleanup_days days. The job never touches a live file.
+# When it's false, the role removes the job.
+# It's off by default, because turning it on deletes the old rotated files of
+# an existing installation on the job's first run.
+# -----------------------------
+miarec_screen_log_cleanup_enabled: false
+miarec_screen_log_cleanup_days: 30        # Delete rotated files that are older than this
+miarec_screen_log_cleanup_compress: true  # Compress rotated files with gzip
+# The live log files whose rotated files the job cleans up. A relative path is
+# relative to miarec_screen_work_dir, as in miarec_screen.ini. The defaults
+# are the path that the role writes for the errors log, and the trace file of
+# miarec_screen.ini.sample, which the role doesn't change. Set this variable
+# when miarec_screen.ini names other files.
+miarec_screen_log_cleanup_files:
+  - "{{ miarec_screen_log_dir }}/error/errors.log"
+  - /var/log/miarec_screen/trace.log
+
 
 miarec_screen_download_base_url: "https://miarec-download.s3.amazonaws.com"
 

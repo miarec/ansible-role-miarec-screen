@@ -198,3 +198,12 @@ def test_postgresql_sessions_use_tls(host):
     sessions = cmd.stdout.split()
     assert sessions, "No miarec sessions in pg_stat_activity"
     assert all(ssl == 't' for ssl in sessions), cmd.stdout
+
+
+def test_log_cleanup_job_is_removed(host):
+    """With miarec_screen_log_cleanup_enabled: false, the default, the role removes the job.
+
+    prepare.yml creates the job, as an earlier run of the role with
+    miarec_screen_log_cleanup_enabled: true leaves it.
+    """
+    assert not host.file('/etc/cron.daily/miarec-screen-rotated-logs').exists

@@ -1,0 +1,36 @@
+#!/bin/sh
+# {{ ansible_managed }}
+#
+# The controller rotates its trace and errors logs itself: it renames the live
+# file to <name>.<yyyyMMdd_hhmmss>.<extension> and opens a new one. It never
+# compresses or deletes the rotated files. This script does.
+#
+# logrotate can't rotate these files. The controller keeps the live file open
+# and doesn't reopen it on a signal, so it goes on writing to a renamed file,
+# and a truncated file becomes a sparse file that grows with every rotation.
+#
+# The patterns match only the names that the controller gives to rotated files,
+# so a live file is never touched. That includes
+# <name>.recover-locked.<time>_<n>.<extension>, which the controller writes to
+# when it can't open the usual file.
+
+# The time in the name of a rotated file: yyyyMMdd_hhmmss
+D='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]'
+
+# cleanup <directory> <name before the time> <name after the time>
+cleanup() {
+  [ -d "$1" ] || return 0
+  # The slash after the directory makes find enter a directory that is a
+  # symbolic link, for example to another disk.
+  find "$1/" -maxdepth 1 -type f \( -name "$2.$D$3" -o -name "$2.$D$3.gz" \) -mtime +{{ miarec_screen_log_cleanup_days | int }} -delete
+{% if miarec_screen_log_cleanup_compress | bool %}
+  # A file that was rotated a moment ago is left alone for 5 minutes.
+  find "$1/" -maxdepth 1 -type f -name "$2.$D$3" -mmin +5 -exec gzip {} +
+{% endif %}
+}
+
+{% for file in miarec_screen_log_cleanup_files %}
+{% set path = file if file.startswith('/') else miarec_screen_work_dir ~ '/' ~ file %}
+{% set name = path | basename | splitext %}
+cleanup {{ path | dirname | quote }} {{ name[0] | quote }} {{ name[1] | quote }}
+{% endfor %}

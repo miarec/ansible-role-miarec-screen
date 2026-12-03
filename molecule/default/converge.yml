@@ -18,5 +18,9 @@
 
   roles:
     - role: "{{ playbook_dir }}/../.." # noqa: role-name[path]
+      vars:
+        # The role installs the cleanup job of rotated log files only on
+        # request.
+        miarec_screen_log_cleanup_enabled: true
       tags:
         - miarec_screen
